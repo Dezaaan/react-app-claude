@@ -12,6 +12,8 @@ import { usePendingIndicator } from "@/shared/pending/pendingContext";
 /** Query parameter names. Filters use their own keys (e.g. `title`). */
 export const TABLE_PARAMS = {
   page: "page",
+  /** The server's `nextCursor`, for pages past what page numbers reach. */
+  cursor: "cursor",
   pageSize: "pageSize",
   sortBy: "sortBy",
   sortOrder: "sortOrder",
@@ -26,6 +28,17 @@ type UseTableUrlStateOptions = {
   delay?: number;
 };
 
+/** Back to the first page. */
+const clearPosition = (params: URLSearchParams) => {
+  params.delete(TABLE_PARAMS.page);
+  params.delete(TABLE_PARAMS.cursor);
+};
+
+const toHref = (params: URLSearchParams) => {
+  const query = params.toString();
+  return query ? `?${query}` : "?";
+};
+
 const serialize = (filters: TableFilters, keys: readonly string[]) =>
   keys.map((key) => filters[key]?.trim() ?? "").join("\u0000");
 
@@ -37,6 +50,10 @@ const serialize = (filters: TableFilters, keys: readonly string[]) =>
  * reached with the back button. Filter inputs update the URL after the
  * user pauses typing (meanwhile the page's loading bar shows) and go back
  * to page 1. Sorting goes back to page 1 too.
+ *
+ * A position is either a page number or a server cursor, never both: every
+ * change here drops the cursor too, since a cursor only continues the
+ * sort and filters it was made with.
  */
 export const useTableUrlState = ({
   filterKeys,
@@ -91,7 +108,7 @@ export const useTableUrlState = ({
           if (value) next.set(key, value);
           else next.delete(key);
         }
-        next.delete(TABLE_PARAMS.page);
+        clearPosition(next);
         return next;
       },
       // Typing shouldn't add a history entry per pause.
@@ -121,7 +138,7 @@ export const useTableUrlState = ({
       const next = new URLSearchParams(previous);
       next.set(TABLE_PARAMS.sortBy, columnId);
       next.set(TABLE_PARAMS.sortOrder, order);
-      next.delete(TABLE_PARAMS.page);
+      clearPosition(next);
       return next;
     });
   };
@@ -132,10 +149,17 @@ export const useTableUrlState = ({
 
   const hrefForPage = (target: number) => {
     const next = new URLSearchParams(searchParams);
-    if (target === 1) next.delete(TABLE_PARAMS.page);
-    else next.set(TABLE_PARAMS.page, String(target));
-    const query = next.toString();
-    return query ? `?${query}` : "?";
+    clearPosition(next);
+    if (target > 1) next.set(TABLE_PARAMS.page, String(target));
+    return toHref(next);
+  };
+
+  /** The page after a server `nextCursor`, with the same sort and filters. */
+  const hrefForCursor = (cursor: string) => {
+    const next = new URLSearchParams(searchParams);
+    clearPosition(next);
+    next.set(TABLE_PARAMS.cursor, cursor);
+    return toHref(next);
   };
 
   const setPageSize = (size: number) => {
@@ -143,7 +167,7 @@ export const useTableUrlState = ({
       const next = new URLSearchParams(previous);
       if (size === defaultPageSize) next.delete(TABLE_PARAMS.pageSize);
       else next.set(TABLE_PARAMS.pageSize, String(size));
-      next.delete(TABLE_PARAMS.page);
+      clearPosition(next);
       return next;
     });
   };
@@ -157,5 +181,6 @@ export const useTableUrlState = ({
     pageSize,
     setPageSize,
     hrefForPage,
+    hrefForCursor,
   };
 };

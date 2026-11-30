@@ -12,6 +12,11 @@ type PaginationProps = {
   hrefForPage: (page: number) => string;
   /** Names the navigation landmark, e.g. "Notes pages". */
   label?: string;
+  /**
+   * Where Next goes from the last numbered page, when there is more after
+   * it: the server stopped counting, so `totalPages` isn't the end.
+   */
+  nextHref?: string;
 };
 
 /** Page links: Previous, 1 … 4 5 [6] 7 8 … 20, Next. */
@@ -20,13 +25,14 @@ export const Pagination = ({
   totalPages,
   hrefForPage,
   label = "Pagination",
+  nextHref,
 }: PaginationProps) => {
-  if (totalPages <= 1) {
+  if (totalPages <= 1 && !nextHref) {
     return null;
   }
 
   const hasPrevious = page > 1;
-  const hasNext = page < totalPages;
+  const next = page < totalPages ? hrefForPage(page + 1) : nextHref;
 
   return (
     <nav aria-label={label} className={styles.pagination}>
@@ -62,8 +68,8 @@ export const Pagination = ({
         )}
       </ol>
 
-      {hasNext ? (
-        <Link to={hrefForPage(page + 1)} className={styles.step}>
+      {next ? (
+        <Link to={next} className={styles.step}>
           Next
         </Link>
       ) : (
