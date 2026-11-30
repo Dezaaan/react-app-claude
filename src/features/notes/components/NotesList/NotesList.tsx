@@ -13,7 +13,10 @@ const LOAD_AHEAD_ROWS = 5;
 
 type NotesListProps = {
   notes: Note[];
-  /** All notes on the server, loaded or not (for "item 3 of 45"). */
+  /**
+   * All notes on the server, loaded or not (for "item 3 of 45"); -1 when
+   * unknown, as ARIA's aria-setsize allows.
+   */
   totalCount: number;
   hasMore: boolean;
   isLoading: boolean;

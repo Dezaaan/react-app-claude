@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 
 import { notesApi } from "@/features/notes/api/notesApi";
-import type { Paginated } from "@/shared/api/pagination";
+import { isOffsetPagination, type AnyPaginated } from "@/shared/api/pagination";
 import type { Note, NotesQuery } from "@/features/notes/types";
 
 /**
@@ -26,16 +26,26 @@ export const notesKeys = {
 export const HOME_NOTES_PAGE_SIZE = 20;
 
 /**
- * The loaded pages as one list. New notes on the server shift the pages,
- * so a note can come back on the next page; it's shown only once.
+ * The loaded pages as one list. Only the first page (asked for without a
+ * cursor) has the total, which is "at least" when the backend stopped
+ * counting. Cursor pages don't shift when notes are added, but a note is
+ * shown only once anyway.
  */
-const flattenPages = ({ pages }: InfiniteData<Paginated<Note>, number>) => {
+const flattenPages = ({
+  pages,
+}: InfiniteData<AnyPaginated<Note>, string | undefined>) => {
   const seen = new Set<string>();
   const items = pages
     .flatMap((page) => page.items)
     .filter((note) => !seen.has(note.id) && seen.add(note.id));
+  const first = pages[0]?.pagination;
+  const counted = first && isOffsetPagination(first) ? first : undefined;
 
-  return { items, totalItems: pages.at(-1)?.pagination.totalItems ?? 0 };
+  return {
+    items,
+    totalItems: counted?.totalItems ?? items.length,
+    totalItemsCapped: counted?.totalItemsCapped ?? false,
+  };
 };
 
 /**
@@ -45,7 +55,10 @@ const flattenPages = ({ pages }: InfiniteData<Paginated<Note>, number>) => {
  * `useQuery(notesQueries.list(query))` in a component.
  */
 export const notesQueries = {
-  /** One page of notes; `query` is part of the key, so each page is cached on its own. */
+  /**
+   * One page of notes; `query` is part of the key, so each page is cached
+   * on its own. With `cursor` in the query, the page has no total.
+   */
   list: (query: NotesQuery = {}) =>
     queryOptions({
       queryKey: notesKeys.list(query),
@@ -54,18 +67,20 @@ export const notesQueries = {
 
   /**
    * All notes, newest first, one page at a time: `fetchNextPage()` adds
-   * the next page. The data is `{ items, totalItems }` for all pages so far.
+   * the next page. The first page is asked for by number, for the total;
+   * the rest follow `nextCursor`, which costs the same however far the user
+   * scrolls. The data is `{ items, totalItems, totalItemsCapped }`.
    */
   infinite: (pageSize = HOME_NOTES_PAGE_SIZE) =>
     infiniteQueryOptions({
       queryKey: notesKeys.infinite(pageSize),
       queryFn: ({ pageParam, signal }) =>
-        notesApi.getNotes({ page: pageParam, pageSize }, { signal }),
-      initialPageParam: 1,
-      getNextPageParam: ({ pagination }) =>
-        pagination.page < pagination.totalPages
-          ? pagination.page + 1
-          : undefined,
+        notesApi.getNotes(
+          pageParam ? { cursor: pageParam, pageSize } : { pageSize },
+          { signal },
+        ),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: ({ pagination }) => pagination.nextCursor ?? undefined,
       select: flattenPages,
     }),
 };
