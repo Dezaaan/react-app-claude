@@ -19,6 +19,20 @@ export type OffsetPagination = {
 };
 
 /**
+ * Pagination of a page asked for by number with `search` or `title`. The
+ * backend doesn't count matches (it would double the cost of a search), so
+ * there's no total: Next is there while `nextCursor` is set. A first page
+ * with no `nextCursor` holds all the matches.
+ */
+export type UncountedPagination = {
+  /** 1-based. */
+  page: number;
+  pageSize: number;
+  /** Null on the last page. */
+  nextCursor: string | null;
+};
+
+/**
  * Pagination of a page asked for with `?cursor=…`. The backend skips the
  * count, so there's no page number or total: only the way on.
  */
@@ -34,12 +48,35 @@ export type Paginated<T, P = OffsetPagination> = {
   pagination: P;
 };
 
-/** A page that may have come from either kind of request. */
-export type AnyPaginated<T> = Paginated<T, OffsetPagination | CursorPagination>;
+type AnyPagination = OffsetPagination | UncountedPagination | CursorPagination;
 
-export const isOffsetPagination = (
-  pagination: OffsetPagination | CursorPagination,
-): pagination is OffsetPagination => "page" in pagination;
+/** A page that may have come from any kind of request. */
+export type AnyPaginated<T> = Paginated<T, AnyPagination>;
+
+/** Asked for by number, with or without a total. */
+export const hasPageNumber = (
+  pagination: AnyPagination,
+): pagination is OffsetPagination | UncountedPagination => "page" in pagination;
+
+/** Has a total (possibly capped). */
+export const isCountedPagination = (
+  pagination: AnyPagination,
+): pagination is OffsetPagination => "totalItems" in pagination;
+
+/**
+ * The exact number of items, when the page tells: a counted total below
+ * the cap, or an uncounted first page with nothing after it.
+ */
+export const knownTotal = ({ items, pagination }: AnyPaginated<unknown>) => {
+  if (isCountedPagination(pagination)) {
+    return pagination.totalItemsCapped ? undefined : pagination.totalItems;
+  }
+  return hasPageNumber(pagination) &&
+    pagination.page === 1 &&
+    !pagination.nextCursor
+    ? items.length
+    : undefined;
+};
 
 /** "1,000", or "1,000+" when the backend stopped counting. */
 export const formatTotal = ({

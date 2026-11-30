@@ -208,7 +208,41 @@ describe("Notes page", () => {
       const router = await openNotes("/notes?title=note+1&cursor=bm9wZQ");
 
       expect(router.state.location.search).toBe("?title=note+1");
-      expect(status()).toHaveTextContent(/^Showing 1–20 of/);
+      // Title filter results aren't counted.
+      expect(status()).toHaveTextContent(/^Showing 1–20 notes$/);
+    });
+  });
+
+  describe("search results", () => {
+    it("pages through them with Next, without a total", async () => {
+      const router = await openNotes("/notes?search=note+1");
+
+      // "Note 1", "Note 10" to "Note 19", "Note 100" to ...: more than a page.
+      expect(status()).toHaveTextContent(/^Showing 1–20 notes$/);
+      expect(screen.getByRole("table")).not.toHaveAttribute("aria-rowcount");
+      expect(screen.queryByRole("link", { name: "Page 2" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("link", { name: "Next" }));
+
+      await waitFor(() =>
+        expect(status()).toHaveTextContent("Showing 20 more notes"),
+      );
+      expect(router.state.location.search).toMatch(
+        /^\?search=note\+1&cursor=[\w-]+$/,
+      );
+      // Still the search, continued.
+      expect(titles().every((title) => title?.startsWith("Note 1"))).toBe(true);
+    });
+
+    it("gives the exact count when they fit on one page", async () => {
+      await openNotes("/notes?search=content+of+note+50");
+
+      // "Note 50" and "Note 500" to "Note 509".
+      expect(status()).toHaveTextContent(/^11 notes$/);
+      expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "13");
+      expect(
+        screen.queryByRole("navigation", { name: "Notes pages" }),
+      ).toBeNull();
     });
   });
 });

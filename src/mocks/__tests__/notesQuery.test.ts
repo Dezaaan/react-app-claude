@@ -160,4 +160,14 @@ describe("mock GET /notes with cursors", () => {
 
     expect(result).toMatchObject({ ok: false, code });
   });
+
+  it("doesn't count search or title results", () => {
+    for (const filter of ["search=note", "title=note"]) {
+      expect(run(`${filter}&page=2&pageSize=10`).pagination).toEqual({
+        page: 2,
+        pageSize: 10,
+        nextCursor: expect.any(String),
+      });
+    }
+  });
 });

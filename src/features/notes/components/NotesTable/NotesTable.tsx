@@ -2,7 +2,9 @@ import { useId } from "react";
 
 import {
   formatTotal,
-  isOffsetPagination,
+  hasPageNumber,
+  isCountedPagination,
+  knownTotal,
   type AnyPaginated,
 } from "@/shared/api/pagination";
 import { CursorPagination } from "@/shared/components/Pagination/CursorPagination";
@@ -30,33 +32,41 @@ const notesWord = (count: number) => (count === 1 ? "note" : "notes");
 
 /**
  * "Showing 21–40 of 45 notes", "… of 1,000+ notes" when the server stopped
- * counting, "No notes found", "1 note". A page reached by cursor has no
- * position or total: "Showing 20 more notes".
+ * counting, "No notes found", "1 note". Search results aren't counted:
+ * "Showing 21–40 notes". A page reached by cursor has no position either:
+ * "Showing 20 more notes".
  */
-const summary = ({ items, pagination }: AnyPaginated<Note>) => {
-  if (!isOffsetPagination(pagination)) {
+const summary = (notes: AnyPaginated<Note>) => {
+  const { items, pagination } = notes;
+
+  if (!hasPageNumber(pagination)) {
     return items.length === 0
       ? "No more notes"
       : `Showing ${formatCount(items.length)} more ${notesWord(items.length)}`;
   }
 
-  const { page, pageSize, totalItems, totalItemsCapped } = pagination;
+  const { page, pageSize } = pagination;
+  const total = knownTotal(notes);
 
-  if (totalItems === 0) return "No notes found";
-  if (totalItems <= pageSize && page === 1 && !totalItemsCapped) {
-    return `${formatCount(totalItems)} ${notesWord(totalItems)}`;
+  if (total === 0) return "No notes found";
+  if (total !== undefined && total <= pageSize && page === 1) {
+    return `${formatCount(total)} ${notesWord(total)}`;
   }
   if (items.length === 0) return `No notes on page ${page}`;
 
   const first = (page - 1) * pageSize + 1;
   const last = first + items.length - 1;
-  return `Showing ${formatCount(first)}–${formatCount(last)} of ${formatTotal(pagination)} notes`;
+  const of = isCountedPagination(pagination)
+    ? ` of ${formatTotal(pagination)}`
+    : "";
+  return `Showing ${formatCount(first)}–${formatCount(last)}${of} notes`;
 };
 
 /**
  * Notes one page at a time; filters, sorting and page live in the URL.
  * Page links reach as far as the server counts (1,000 notes); Next goes on
- * from there by cursor.
+ * from there by cursor. Search results aren't counted, so their Next is a
+ * cursor from the start.
  */
 export const NotesTable = ({ notes }: NotesTableProps) => {
   const pageSizeId = useId();
@@ -76,7 +86,8 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
   });
 
   const { items, pagination } = notes;
-  const offset = isOffsetPagination(pagination) ? pagination : undefined;
+  const numbered = hasPageNumber(pagination) ? pagination : undefined;
+  const counted = isCountedPagination(pagination) ? pagination : undefined;
   const nextHref = pagination.nextCursor
     ? hrefForCursor(pagination.nextCursor)
     : undefined;
@@ -102,10 +113,9 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
       <Table
         aria-label="Notes"
         minWidth={640}
-        // Unknown on cursor pages and when the server stopped counting.
-        rowCount={
-          offset && !offset.totalItemsCapped ? offset.totalItems : undefined
-        }
+        // Unknown on cursor pages, for most search results, and when the
+        // server stopped counting.
+        rowCount={knownTotal(notes)}
       >
         <Table.Header
           columns={columns}
@@ -117,7 +127,7 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
         <Table.Body
           data={items}
           columns={columns}
-          firstRowIndex={offset ? (offset.page - 1) * offset.pageSize : 0}
+          firstRowIndex={numbered ? (numbered.page - 1) * numbered.pageSize : 0}
         />
       </Table>
 
@@ -137,19 +147,28 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
           </select>
         </label>
 
-        {offset ? (
+        {counted ? (
           <Pagination
             label="Notes pages"
-            page={offset.page}
+            page={counted.page}
             // A capped total isn't the end: a page typed into the URL
             // past it still counts as a numbered page.
             totalPages={
-              offset.totalItemsCapped
-                ? Math.max(offset.totalPages, offset.page)
-                : offset.totalPages
+              counted.totalItemsCapped
+                ? Math.max(counted.totalPages, counted.page)
+                : counted.totalPages
             }
             hrefForPage={hrefForPage}
-            nextHref={offset.totalItemsCapped ? nextHref : undefined}
+            nextHref={counted.totalItemsCapped ? nextHref : undefined}
+          />
+        ) : numbered ? (
+          // Search results: links up to this page, then Next by cursor.
+          <Pagination
+            label="Notes pages"
+            page={numbered.page}
+            totalPages={numbered.page}
+            hrefForPage={hrefForPage}
+            nextHref={nextHref}
           />
         ) : (
           <CursorPagination

@@ -3,6 +3,7 @@ import {
   MAX_PAGE_SIZE,
   type CursorPagination,
   type OffsetPagination,
+  type UncountedPagination,
 } from "@/shared/api/pagination";
 import type { Note, NoteSortField } from "@/features/notes/types";
 
@@ -11,7 +12,7 @@ import type { Note, NoteSortField } from "@/features/notes/types";
  * and the Postgres repository): validated query, case-insensitive
  * "contains" search, sorting with ties broken by id, then one page, by
  * number or after a cursor. Page-number answers count up to
- * MAX_COUNTED_NOTES.
+ * MAX_COUNTED_NOTES, except with search or title, which aren't counted.
  */
 
 /** The backend stops counting here; totals above it are "1,000+". */
@@ -24,7 +25,10 @@ type FieldErrors = Record<string, string[]>;
 export type NotesQueryResult =
   | {
       ok: true;
-      page: Paginated<Note, OffsetPagination | CursorPagination>;
+      page: Paginated<
+        Note,
+        OffsetPagination | UncountedPagination | CursorPagination
+      >;
     }
   | {
       ok: false;
@@ -156,7 +160,11 @@ export const queryNotes = (
   if (cursorParam !== null) {
     cursor = decodeNotesCursor(cursorParam);
     if (!cursor) {
-      return { ok: false, code: "INVALID_CURSOR", message: "Invalid cursor" };
+      return {
+        ok: false,
+        code: "INVALID_CURSOR",
+        message: "The cursor is not valid",
+      };
     }
 
     // Sort and filters may be repeated next to the cursor, but not changed.
@@ -167,7 +175,8 @@ export const queryNotes = (
       return {
         ok: false,
         code: "CURSOR_MISMATCH",
-        message: "The cursor belongs to a different sort or search",
+        message:
+          "The cursor belongs to a different sort or search; start again without it",
       };
     }
   }
@@ -222,6 +231,14 @@ export const queryNotes = (
 
   if (cursor) {
     return { ok: true, page: { items, pagination: { pageSize, nextCursor } } };
+  }
+
+  // Search and title results aren't counted.
+  if (search || title) {
+    return {
+      ok: true,
+      page: { items, pagination: { page, pageSize, nextCursor } },
+    };
   }
 
   const totalItems = Math.min(sorted.length, MAX_COUNTED_NOTES);
