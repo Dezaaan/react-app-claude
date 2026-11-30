@@ -26,12 +26,18 @@ const unauthorized = () =>
 const notesResponse = (request: Request) => {
   const result = queryNotes(getMockNotes(), new URL(request.url).searchParams);
 
-  return result.ok
-    ? HttpResponse.json(result.page)
-    : apiError(400, "VALIDATION_ERROR", "Invalid request data", {
-        formErrors: [],
-        fieldErrors: result.fieldErrors,
-      });
+  if (result.ok) {
+    return HttpResponse.json(result.page);
+  }
+
+  return apiError(
+    400,
+    result.code,
+    result.message,
+    result.code === "VALIDATION_ERROR"
+      ? { formErrors: result.formErrors, fieldErrors: result.fieldErrors }
+      : undefined,
+  );
 };
 
 /** The logged-in user, with the mock session's role. */

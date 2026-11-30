@@ -1,8 +1,11 @@
 import type { AuthUser, Permission, Role } from "@/features/auth/types";
 import type { Note } from "@/features/notes/types";
 
-/** Enough for many pages (20 per page by default) and infinite scrolling. */
-export const NOTES_COUNT = 1_000;
+/**
+ * Enough for many pages (20 per page by default) and infinite scrolling,
+ * and more than the backend counts (1,000), so totals show as "1,000+".
+ */
+export const NOTES_COUNT = 1_200;
 
 export const mockUser: AuthUser = {
   id: "8d1f0c2e-5b7a-4c1e-9f3a-2b6d4e8a1c00",
