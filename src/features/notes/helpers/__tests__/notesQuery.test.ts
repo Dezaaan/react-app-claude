@@ -43,4 +43,18 @@ describe("notesQueryFromUrl", () => {
       sortOrder: "desc",
     });
   });
+
+  it("sends only the cursor and page size when there is a cursor", () => {
+    expect(
+      query("cursor=eyJ2IjoxfQ&page=3&pageSize=50&search=milk&sortBy=title"),
+    ).toEqual({ cursor: "eyJ2IjoxfQ", pageSize: 50 });
+  });
+
+  it("ignores something that can't be a cursor", () => {
+    expect(query("cursor=%3Cscript%3E&page=2")).toMatchObject({
+      page: 2,
+      sortBy: "createdAt",
+    });
+    expect(query("cursor=%3Cscript%3E")).not.toHaveProperty("cursor");
+  });
 });

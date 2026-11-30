@@ -6,7 +6,7 @@ import { server } from "@/mocks/server";
 import { apiUrl } from "@/shared/api/httpClient";
 import { LOAD_TIMEOUT, renderApp } from "@/test/utils";
 
-// The Notes page on the real route tree, against the mock backend's 1,000
+// The Notes page on the real route tree, against the mock backend's 1,200
 // notes ("Note 1" is the newest).
 
 const status = () => screen.getByRole("status");
@@ -37,9 +37,10 @@ describe("Notes page", () => {
   it("shows the first page, newest first, with page links", async () => {
     await openNotes();
 
-    expect(status()).toHaveTextContent("Showing 1–20 of 1,000 notes");
+    expect(status()).toHaveTextContent("Showing 1–20 of 1,000+ notes");
     expect(titles().slice(0, 2)).toEqual(["Note 1", "Note 2"]);
-    expect(screen.getByRole("table")).toHaveAttribute("aria-rowcount", "1002");
+    // More notes than the server counts: the row count is left unknown.
+    expect(screen.getByRole("table")).not.toHaveAttribute("aria-rowcount");
     expect(screen.getByRole("link", { name: "Page 1" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -53,7 +54,7 @@ describe("Notes page", () => {
     await userEvent.click(screen.getByRole("link", { name: "Page 2" }));
 
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 21–40 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 21–40 of 1,000+ notes"),
     );
     expect(router.state.location.search).toBe("?page=2");
     expect(titles()[0]).toBe("Note 21");
@@ -122,7 +123,7 @@ describe("Notes page", () => {
     );
 
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 1–50 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 1–50 of 1,000+ notes"),
     );
     expect(router.state.location.search).toBe("?pageSize=50");
   });
@@ -151,7 +152,63 @@ describe("Notes page", () => {
 
     await waitFor(() => expect(titleFilter()).toHaveValue(""));
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 1–20 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 1–20 of 1,000+ notes"),
     );
+  });
+
+  describe("past the counted notes", () => {
+    it("goes on from the last numbered page by cursor", async () => {
+      const router = await openNotes("/notes?page=50");
+      expect(status()).toHaveTextContent("Showing 981–1,000 of 1,000+ notes");
+
+      await userEvent.click(screen.getByRole("link", { name: "Next" }));
+
+      await waitFor(() =>
+        expect(status()).toHaveTextContent("Showing 20 more notes"),
+      );
+      expect(titles()[0]).toBe("Note 1001");
+      expect(router.state.location.search).toMatch(/^\?cursor=[\w-]+$/);
+
+      // Cursor pages have no numbers: just Next and the way back to the start.
+      expect(screen.queryByRole("link", { name: "Page 1" })).toBeNull();
+      await userEvent.click(screen.getByRole("link", { name: "Next" }));
+      await waitFor(() => expect(titles()[0]).toBe("Note 1021"));
+
+      await userEvent.click(screen.getByRole("link", { name: "First page" }));
+      await waitFor(() => expect(titles()[0]).toBe("Note 1"));
+      expect(router.state.location.search).toBe("");
+    });
+
+    it("keeps the sort on cursor pages, and drops the cursor when it changes", async () => {
+      const router = await openNotes(
+        "/notes?page=50&sortBy=createdAt&sortOrder=asc",
+      );
+      await userEvent.click(screen.getByRole("link", { name: "Next" }));
+      // Oldest first, so the 1,001st is "Note 200".
+      await waitFor(() => expect(titles()[0]).toBe("Note 200"));
+      expect(router.state.location.search).toMatch(
+        /^\?sortBy=createdAt&sortOrder=asc&cursor=/,
+      );
+
+      await userEvent.selectOptions(
+        screen.getByRole("combobox", { name: "Rows per page" }),
+        "50",
+      );
+
+      await waitFor(() =>
+        expect(status()).toHaveTextContent("Showing 1–50 of 1,000+ notes"),
+      );
+      expect(router.state.location.search).toBe(
+        "?sortBy=createdAt&sortOrder=asc&pageSize=50",
+      );
+    });
+
+    it("starts from the first page when the URL's cursor is rejected", async () => {
+      // The URL looks like a cursor, but the server can't read it.
+      const router = await openNotes("/notes?title=note+1&cursor=bm9wZQ");
+
+      expect(router.state.location.search).toBe("?title=note+1");
+      expect(status()).toHaveTextContent(/^Showing 1–20 of/);
+    });
   });
 });

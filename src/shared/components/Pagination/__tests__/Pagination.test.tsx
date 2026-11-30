@@ -63,4 +63,23 @@ describe("Pagination", () => {
 
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
   });
+
+  it("goes on to `nextHref` from the last numbered page", () => {
+    render(
+      <MemoryRouter>
+        <Pagination
+          label="Notes pages"
+          page={50}
+          totalPages={50}
+          hrefForPage={(n) => `/notes?page=${n}`}
+          nextHref="/notes?cursor=abc"
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
+      "href",
+      "/notes?cursor=abc",
+    );
+  });
 });

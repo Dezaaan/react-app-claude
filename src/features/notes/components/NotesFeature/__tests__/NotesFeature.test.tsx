@@ -35,7 +35,7 @@ describe("NotesFeature", () => {
       const url = new URL(request.url);
       if (
         url.href.startsWith(apiUrl("/notes")) &&
-        url.searchParams.get("page") === "2"
+        url.searchParams.has("cursor")
       ) {
         page2Requests.push(url.search);
       }
