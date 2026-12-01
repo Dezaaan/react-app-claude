@@ -15,7 +15,7 @@ describe("notesQueries.list", () => {
       notesQueries.list({ page: 2, pageSize: 20 }),
     );
 
-    expect(notes.pagination.page).toBe(2);
+    expect(notes.pagination).toMatchObject({ page: 2 });
     expect(notes.items).toHaveLength(20);
   });
 
@@ -67,14 +67,28 @@ const note = (id: number) => ({
   updatedAt: "2026-11-10T08:00:00.000Z",
 });
 
-/** Answers page N with `pages[N - 1]` (note ids), 3 pages in all. */
+/**
+ * Answers the first page by number, and the rest by cursor: the cursor for
+ * page N is just "N" here. `pages` holds the note ids of each page.
+ */
 const servePages = (pages: number[][], totalItems: number) =>
   server.use(
     http.get(apiUrl("/notes"), ({ request }) => {
-      const page = Number(new URL(request.url).searchParams.get("page"));
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      const page = Number(cursor ?? 1);
+      const nextCursor = page < pages.length ? String(page + 1) : null;
       return HttpResponse.json({
         items: pages[page - 1].map(note),
-        pagination: { page, pageSize: 3, totalItems, totalPages: pages.length },
+        pagination: cursor
+          ? { pageSize: 3, nextCursor }
+          : {
+              page,
+              pageSize: 3,
+              totalItems,
+              totalPages: pages.length,
+              totalItemsCapped: false,
+              nextCursor,
+            },
       });
     }),
   );
@@ -138,5 +152,52 @@ describe("notesQueries.infinite", () => {
         "5",
       ]),
     );
+  });
+
+  it("keeps going past the total when the server stopped counting", async () => {
+    // Page 1 says "3 notes, 1 page" but that's only as far as it counted.
+    server.use(
+      http.get(apiUrl("/notes"), ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        return HttpResponse.json(
+          cursor
+            ? {
+                items: [4, 5].map(note),
+                pagination: { pageSize: 3, nextCursor: null },
+              }
+            : {
+                items: [1, 2, 3].map(note),
+                pagination: {
+                  page: 1,
+                  pageSize: 3,
+                  totalItems: 3,
+                  totalPages: 1,
+                  totalItemsCapped: true,
+                  nextCursor: "after-3",
+                },
+              },
+        );
+      }),
+    );
+    const { result } = renderHook(useScrollingNotes, { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.hasNextPage).toBe(true);
+
+    await result.current.fetchNextPage();
+
+    await waitFor(() =>
+      expect(result.current.data?.items.map((n) => n.id)).toEqual([
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+      ]),
+    );
+    expect(result.current.data).toMatchObject({
+      totalItems: 3,
+      totalItemsCapped: true,
+    });
+    expect(result.current.hasNextPage).toBe(false);
   });
 });

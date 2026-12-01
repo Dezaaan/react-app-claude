@@ -1,6 +1,7 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
+import { formatTotal } from "@/shared/api/pagination";
 import { normalizeError } from "@/shared/errors/normalizeError";
 import { DEFAULT_USER_MESSAGES } from "@/shared/errors/errorCodes";
 import { usePendingIndicator } from "@/shared/pending/pendingContext";
@@ -16,7 +17,7 @@ export const NotesFeature = () => {
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   // The route loader put the first page in the cache.
   const {
-    data: { items, totalItems },
+    data: { items, totalItems, totalItemsCapped },
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
@@ -44,12 +45,14 @@ export const NotesFeature = () => {
   return (
     <>
       <p className={styles.count}>
-        {items.length} of {totalItems} notes loaded
+        {items.length} of {formatTotal({ totalItems, totalItemsCapped })} notes
+        loaded
       </p>
 
       <NotesList
         notes={items}
-        totalCount={totalItems}
+        // -1: more notes than the backend counts, so the size is unknown.
+        totalCount={totalItemsCapped ? -1 : totalItems}
         hasMore={hasNextPage}
         isLoading={isFetchingNextPage}
         error={

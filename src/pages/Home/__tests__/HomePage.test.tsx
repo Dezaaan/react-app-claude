@@ -15,11 +15,16 @@ const notesShown = () =>
     .getAllByRole("listitem")
     .map((item) => within(item).getByRole("button"));
 
-/** 7 notes, 3 per page, so the list asks for pages 2 and 3 by itself. */
+/**
+ * 7 notes, 3 per page, so the list asks for pages 2 and 3 by itself. Like
+ * the backend, the first page is by number (with the total) and its
+ * `nextCursor` leads on; here the cursors are just "2" and "3".
+ */
 const serveSevenNotes = () =>
   server.use(
     http.get(apiUrl("/notes"), ({ request }) => {
-      const page = Number(new URL(request.url).searchParams.get("page") ?? 1);
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      const page = Number(cursor ?? 1);
       const items = [1, 2, 3]
         .map((n) => (page - 1) * 3 + n)
         .filter((n) => n <= 7)
@@ -30,20 +35,30 @@ const serveSevenNotes = () =>
           createdAt: "2026-11-10T08:00:00.000Z",
           updatedAt: "2026-11-10T08:00:00.000Z",
         }));
+      const nextCursor = page < 3 ? String(page + 1) : null;
       return HttpResponse.json({
         items,
-        pagination: { page, pageSize: 3, totalItems: 7, totalPages: 3 },
+        pagination: cursor
+          ? { pageSize: 3, nextCursor }
+          : {
+              page,
+              pageSize: 3,
+              totalItems: 7,
+              totalPages: 3,
+              totalItemsCapped: false,
+              nextCursor,
+            },
       });
     }),
   );
 
-/** The `page` of every GET /notes answered with notes. */
+/** The page (1, or the cursor) of every GET /notes answered with notes. */
 const recordPagesRequested = () => {
   const pages: string[] = [];
   server.events.on("response:mocked", ({ request, response }) => {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/notes") && response.ok) {
-      pages.push(url.searchParams.get("page") ?? "1");
+      pages.push(url.searchParams.get("cursor") ?? "1");
     }
   });
   return pages;
@@ -54,7 +69,7 @@ describe("Home page", () => {
     renderApp("/");
 
     expect(
-      await screen.findByText("20 of 1000 notes loaded", {}, LOAD_TIMEOUT),
+      await screen.findByText("20 of 1,000+ notes loaded", {}, LOAD_TIMEOUT),
     ).toBeInTheDocument();
     expect(notesShown()[0]).toHaveAccessibleName("Note 1");
     expect(notesShown()[0]).toHaveAccessibleDescription(
@@ -102,8 +117,8 @@ describe("Home page", () => {
     let page2Requests = 0;
     server.use(
       http.get(apiUrl("/notes"), ({ request }) => {
-        const page = new URL(request.url).searchParams.get("page");
-        if (page === "2" && ++page2Requests === 1) {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor === "2" && ++page2Requests === 1) {
           return HttpResponse.json(
             { error: { code: "INTERNAL_SERVER_ERROR", message: "Oops" } },
             { status: 500 },
@@ -135,7 +150,14 @@ describe("Home page", () => {
       http.get(apiUrl("/notes"), () =>
         HttpResponse.json({
           items: [],
-          pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            totalItems: 0,
+            totalPages: 0,
+            totalItemsCapped: false,
+            nextCursor: null,
+          },
         }),
       ),
     );

@@ -9,7 +9,7 @@ import { apiUrl } from "@/shared/api/httpClient";
 import { STALE_TIME, queryClient } from "@/shared/query/queryClient";
 import { LOAD_TIMEOUT, renderApp } from "@/test/utils";
 
-// How the Notes page uses the cache, against the mock backend's 1,000
+// How the Notes page uses the cache, against the mock backend's 1,200
 // notes ("Note 1" is the newest).
 
 const status = () => screen.getByRole("status");
@@ -33,11 +33,11 @@ describe("Notes page cache", () => {
 
     await userEvent.click(screen.getByRole("link", { name: "Page 2" }));
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 21–40 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 21–40 of 1,000+ notes"),
     );
     await userEvent.click(screen.getByRole("link", { name: "Page 1" }));
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 1–20 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 1–20 of 1,000+ notes"),
     );
 
     // Page 1 and page 2, but not page 1 again.
@@ -59,7 +59,14 @@ describe("Notes page cache", () => {
             updatedAt: "2026-01-01T00:00:00.000Z",
           },
         ],
-        pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          totalItems: 1,
+          totalPages: 1,
+          totalItemsCapped: false,
+          nextCursor: null,
+        },
       },
       { updatedAt: Date.now() - STALE_TIME - 1000 },
     );
@@ -74,7 +81,7 @@ describe("Notes page cache", () => {
 
     // ...and is replaced when the background refresh arrives.
     await waitFor(() =>
-      expect(status()).toHaveTextContent("Showing 1–20 of 1,000 notes"),
+      expect(status()).toHaveTextContent("Showing 1–20 of 1,000+ notes"),
     );
     expect(screen.queryByText("Cached note")).not.toBeInTheDocument();
   });

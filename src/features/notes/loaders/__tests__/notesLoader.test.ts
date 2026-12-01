@@ -24,7 +24,14 @@ describe("notesLoader (Home)", () => {
     ];
     const firstPage = {
       items: notes,
-      pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
+      pagination: {
+        page: 1,
+        pageSize: 20,
+        totalItems: 1,
+        totalPages: 1,
+        totalItemsCapped: false,
+        nextCursor: null,
+      },
     };
     server.use(http.get(apiUrl("/notes"), () => HttpResponse.json(firstPage)));
 
@@ -32,7 +39,8 @@ describe("notesLoader (Home)", () => {
 
     expect(queryClient.getQueryData(notesQueries.infinite().queryKey)).toEqual({
       pages: [firstPage],
-      pageParams: [1],
+      // The first page is asked for without a cursor.
+      pageParams: [undefined],
     });
   });
 

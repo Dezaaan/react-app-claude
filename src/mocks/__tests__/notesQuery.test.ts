@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Note } from "@/features/notes/types";
-import { queryNotes } from "@/mocks/notesQuery";
+import { MAX_COUNTED_NOTES, queryNotes } from "@/mocks/notesQuery";
 
 // The mock must behave like the backend, or tests prove the wrong thing.
 
@@ -17,7 +17,7 @@ const notes = Array.from({ length: 25 }, (_, i) => note(i + 1));
 
 const run = (query: string, data = notes) => {
   const result = queryNotes(data, new URLSearchParams(query));
-  if (!result.ok) throw new Error(JSON.stringify(result.fieldErrors));
+  if (!result.ok) throw new Error(JSON.stringify(result));
   return result.page;
 };
 
@@ -35,6 +35,8 @@ describe("mock GET /notes", () => {
       pageSize: 20,
       totalItems: 25,
       totalPages: 2,
+      totalItemsCapped: false,
+      nextCursor: expect.any(String),
     });
   });
 
@@ -82,9 +84,80 @@ describe("mock GET /notes", () => {
     );
 
     expect(result.ok).toBe(false);
-    expect(!result.ok && Object.keys(result.fieldErrors).sort()).toEqual([
+    expect(!result.ok && Object.keys(result.fieldErrors ?? {}).sort()).toEqual([
       "page",
       "pageSize",
     ]);
+  });
+});
+
+describe("mock GET /notes with cursors", () => {
+  /** Every page, following `nextCursor` from the first one. */
+  const walk = (query: string, data = notes) => {
+    const seen: string[] = [];
+    let page = run(query, data);
+    seen.push(...page.items.map((n) => n.id));
+
+    while (page.pagination.nextCursor) {
+      page = run(`cursor=${page.pagination.nextCursor}&pageSize=7`, data);
+      expect(page.pagination).not.toHaveProperty("totalItems");
+      seen.push(...page.items.map((n) => n.id));
+    }
+    return seen;
+  };
+
+  it("pages through every note once, in order", () => {
+    const all = ids("pageSize=25&sortBy=title&sortOrder=asc");
+
+    expect(walk("pageSize=7&sortBy=title&sortOrder=asc")).toEqual(all);
+  });
+
+  it("keeps the search and breaks ties by id", () => {
+    // Same title for all, so only the id decides the order.
+    const data = Array.from({ length: 10 }, (_, i) =>
+      note(i + 1, "Same", i % 2 ? "milk" : "tea"),
+    );
+
+    expect(walk("pageSize=2&sortBy=title&search=milk", data)).toEqual([
+      "8",
+      "6",
+      "4",
+      "2",
+      "10",
+    ]);
+  });
+
+  it("counts up to 1,000 and says when there are more", () => {
+    const many = Array.from({ length: 1_005 }, (_, i) => note(i + 1));
+
+    expect(run("", many).pagination).toMatchObject({
+      totalItems: MAX_COUNTED_NOTES,
+      totalPages: 50,
+      totalItemsCapped: true,
+    });
+  });
+
+  it("accepts the cursor's own sort repeated next to it", () => {
+    const cursor = run("sortBy=title").pagination.nextCursor;
+
+    expect(
+      queryNotes(notes, new URLSearchParams(`cursor=${cursor}&sortBy=title`))
+        .ok,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["an unreadable cursor", "cursor=nope", "INVALID_CURSOR"],
+    ["a different sort", "sortBy=title&cursor=CURSOR", "CURSOR_MISMATCH"],
+    ["a different search", "search=x&cursor=CURSOR", "CURSOR_MISMATCH"],
+    ["a page number too", "page=2&cursor=CURSOR", "VALIDATION_ERROR"],
+  ])("rejects %s", (_label, query, code) => {
+    const cursor = run("").pagination.nextCursor!;
+    const result = queryNotes(
+      notes,
+      new URLSearchParams(query.replace("CURSOR", cursor)),
+    );
+
+    expect(result).toMatchObject({ ok: false, code });
   });
 });
