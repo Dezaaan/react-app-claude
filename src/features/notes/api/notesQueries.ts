@@ -5,7 +5,10 @@ import {
 } from "@tanstack/react-query";
 
 import { notesApi } from "@/features/notes/api/notesApi";
-import { isOffsetPagination, type AnyPaginated } from "@/shared/api/pagination";
+import {
+  isCountedPagination,
+  type AnyPaginated,
+} from "@/shared/api/pagination";
 import type { Note, NotesQuery } from "@/features/notes/types";
 
 /**
@@ -39,7 +42,7 @@ const flattenPages = ({
     .flatMap((page) => page.items)
     .filter((note) => !seen.has(note.id) && seen.add(note.id));
   const first = pages[0]?.pagination;
-  const counted = first && isOffsetPagination(first) ? first : undefined;
+  const counted = first && isCountedPagination(first) ? first : undefined;
 
   return {
     items,
