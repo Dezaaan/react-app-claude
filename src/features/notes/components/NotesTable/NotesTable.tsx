@@ -26,6 +26,9 @@ type NotesTableProps = {
   notes: AnyPaginated<Note>;
 };
 
+/** Names the pager's navigation landmark, whichever pager is shown. */
+const PAGER_LABEL = "Notes pages";
+
 const formatCount = (count: number) => count.toLocaleString("en-US");
 
 const notesWord = (count: number) => (count === 1 ? "note" : "notes");
@@ -150,7 +153,7 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
 
         {counted ? (
           <Pagination
-            label="Notes pages"
+            label={PAGER_LABEL}
             page={counted.page}
             // A capped total isn't the end: a page typed into the URL
             // past it still counts as a numbered page.
@@ -165,7 +168,7 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
         ) : numbered ? (
           // Search results: links up to this page, then Next by cursor.
           <Pagination
-            label="Notes pages"
+            label={PAGER_LABEL}
             page={numbered.page}
             totalPages={numbered.page}
             hrefForPage={hrefForPage}
@@ -173,7 +176,7 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
           />
         ) : (
           <CursorPagination
-            label="Notes pages"
+            label={PAGER_LABEL}
             firstHref={hrefForPage(1)}
             nextHref={nextHref ?? null}
           />
