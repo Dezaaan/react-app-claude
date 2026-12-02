@@ -83,6 +83,7 @@ export const NotesTable = ({ notes }: NotesTableProps) => {
     filterKeys: NOTE_FILTER_KEYS,
     defaultSort: DEFAULT_NOTE_SORT,
     defaultPageSize: DEFAULT_NOTE_PAGE_SIZE,
+    pageSizes: NOTE_PAGE_SIZES,
   });
 
   const { items, pagination } = notes;
