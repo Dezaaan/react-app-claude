@@ -9,6 +9,7 @@
 .container {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-8) 6rem;
 
   max-width: var(--content-width);
