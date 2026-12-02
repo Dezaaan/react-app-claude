@@ -24,6 +24,8 @@ type UseTableUrlStateOptions = {
   filterKeys: readonly string[];
   defaultSort: TableSort;
   defaultPageSize: number;
+  /** The page sizes the table offers; any other URL value means the default. */
+  pageSizes: readonly number[];
   /** Wait this long after the last keystroke before filtering. */
   delay?: number;
 };
@@ -38,6 +40,9 @@ const toHref = (params: URLSearchParams) => {
   const query = params.toString();
   return query ? `?${query}` : "?";
 };
+
+const isSortOrder = (value: string | null): value is SortOrder =>
+  value === "asc" || value === "desc";
 
 const serialize = (filters: TableFilters, keys: readonly string[]) =>
   keys.map((key) => filters[key]?.trim() ?? "").join("\u0000");
@@ -59,6 +64,7 @@ export const useTableUrlState = ({
   filterKeys,
   defaultSort,
   defaultPageSize,
+  pageSizes,
   delay = 300,
 }: UseTableUrlStateOptions) => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -122,11 +128,12 @@ export const useTableUrlState = ({
     setFilters((previous) => ({ ...previous, [key]: value }));
   }, []);
 
+  // A hand-edited URL can hold anything; the loader falls back to the
+  // defaults then, so the table shows the defaults too.
+  const sortOrderParam = searchParams.get(TABLE_PARAMS.sortOrder);
   const sort: TableSort = {
     columnId: searchParams.get(TABLE_PARAMS.sortBy) ?? defaultSort.columnId,
-    order:
-      (searchParams.get(TABLE_PARAMS.sortOrder) as SortOrder | null) ??
-      defaultSort.order,
+    order: isSortOrder(sortOrderParam) ? sortOrderParam : defaultSort.order,
   };
 
   /** Same column: flip the order. Another column: ascending. */
@@ -144,8 +151,10 @@ export const useTableUrlState = ({
   };
 
   const page = Math.max(1, Number(searchParams.get(TABLE_PARAMS.page)) || 1);
-  const pageSize =
-    Number(searchParams.get(TABLE_PARAMS.pageSize)) || defaultPageSize;
+  const pageSizeParam = Number(searchParams.get(TABLE_PARAMS.pageSize));
+  const pageSize = pageSizes.includes(pageSizeParam)
+    ? pageSizeParam
+    : defaultPageSize;
 
   const hrefForPage = (target: number) => {
     const next = new URLSearchParams(searchParams);
