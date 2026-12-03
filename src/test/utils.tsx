@@ -11,6 +11,7 @@ import { appRoutes } from "@/app/router/appRoutes";
 import { AuthProvider } from "@/features/auth/context/AuthProvider";
 import type { AuthState, Permission } from "@/features/auth/types";
 import { mockUser, ROLE_PERMISSIONS } from "@/mocks/data";
+import { ToastProvider } from "@/shared/components/Toast/ToastProvider";
 import { queryClient } from "@/shared/query/queryClient";
 
 /** What the default mock user (role "user") may do. */
@@ -40,7 +41,9 @@ export const loaderArgs = (
  * like loaders do; the cache is emptied after each test (clearSession).
  */
 const withProviders = (ui: ReactNode) => (
-  <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+  <QueryClientProvider client={queryClient}>
+    <ToastProvider>{ui}</ToastProvider>
+  </QueryClientProvider>
 );
 
 /** Mounts the real app at `path`. Only the network is mocked (MSW). */
