@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, lazy } from "react";
 
 import { AppRouter } from "@/app/router/AppRouter";
+import { ToastProvider } from "@/shared/components/Toast/ToastProvider";
 import { queryClient } from "@/shared/query/queryClient";
 
 // The cache inspector, a floating button in the corner. Development only:
@@ -17,7 +18,9 @@ const QueryDevtools = import.meta.env.DEV
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppRouter />
+      <ToastProvider>
+        <AppRouter />
+      </ToastProvider>
       <Suspense>
         <QueryDevtools buttonPosition="bottom-left" />
       </Suspense>
