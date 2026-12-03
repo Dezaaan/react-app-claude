@@ -8,6 +8,7 @@ import {
   mockUser,
   ROLE_PERMISSIONS,
 } from "./data";
+import { mockExports } from "./exports";
 import { queryNotes } from "./notesQuery";
 import { mockSession } from "./session";
 
@@ -103,6 +104,64 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  // Exports, before "/notes" like the real routes.
+  http.post(apiUrl("/notes/exports"), async ({ request }) => {
+    if (!mockSession.isAuthorized(request)) {
+      return unauthorized();
+    }
+
+    const { format } = (await request.json()) as { format?: unknown };
+
+    if (format !== "csv" && format !== "json") {
+      return apiError(400, "VALIDATION_ERROR", "Invalid request data", {
+        formErrors: [],
+        fieldErrors: {
+          format: ['Invalid option: expected one of "csv"|"json"'],
+        },
+      });
+    }
+
+    const created = mockExports.start(format);
+
+    return created
+      ? HttpResponse.json(created, { status: 202 })
+      : apiError(
+          409,
+          "EXPORT_IN_PROGRESS",
+          "An export is already in progress; wait for it to finish",
+        );
+  }),
+
+  http.get(apiUrl("/notes/exports"), ({ request }) =>
+    mockSession.isAuthorized(request)
+      ? HttpResponse.json({ items: mockExports.list() })
+      : unauthorized(),
+  ),
+
+  http.post(
+    apiUrl("/notes/exports/:id/download-link"),
+    ({ request, params }) => {
+      if (!mockSession.isAuthorized(request)) {
+        return unauthorized();
+      }
+
+      const found = mockExports.find(String(params.id));
+
+      if (!found) {
+        return apiError(404, "NOT_FOUND", "Export not found");
+      }
+
+      if (found.status !== "completed") {
+        return apiError(409, "EXPORT_NOT_READY", "The export isn't finished");
+      }
+
+      return HttpResponse.json({
+        url: `/api/v1/export-files/${found.id}?expires=1796216271&signature=mock`,
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      });
+    },
+  ),
+
   http.get(apiUrl("/notes"), async ({ request }) => {
     if (!mockSession.isAuthorized(request)) {
       return unauthorized();
@@ -169,6 +228,17 @@ export const scenarios = {
   "notes-forbidden": [
     http.get(apiUrl("/notes"), () =>
       apiError(403, "FORBIDDEN", "Missing notes.view"),
+    ),
+  ],
+
+  // A download asked for after the file was deleted.
+  "export-expired": [
+    http.post(apiUrl("/notes/exports/:id/download-link"), () =>
+      apiError(
+        410,
+        "EXPORT_EXPIRED",
+        "The export has expired; start a new one",
+      ),
     ),
   ],
 

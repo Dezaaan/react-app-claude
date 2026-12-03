@@ -14,11 +14,15 @@ import { LOAD_TIMEOUT, renderApp } from "@/test/utils";
 
 const status = () => screen.getByRole("status");
 
-/** Counts GET /notes answered with data (a 401 that's repeated isn't one). */
+/**
+ * Counts GET /notes answered with data (a 401 that's repeated isn't one).
+ * Only the list itself: the header also asks for /notes/exports.
+ */
 const countNotesResponses = () => {
   const counter = { count: 0 };
+  const notesPath = new URL(apiUrl("/notes")).pathname;
   server.events.on("response:mocked", ({ request, response }) => {
-    if (request.url.startsWith(apiUrl("/notes")) && response.ok) {
+    if (new URL(request.url).pathname === notesPath && response.ok) {
       counter.count += 1;
     }
   });

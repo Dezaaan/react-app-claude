@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { clearSession } from "@/features/auth/session";
+import { mockExports } from "@/mocks/exports";
 import { server } from "@/mocks/server";
 import { mockSession } from "@/mocks/session";
 import { queryClient } from "@/shared/query/queryClient";
@@ -33,6 +34,7 @@ afterEach(() => {
   server.events.removeAllListeners();
   // Each test starts logged in, with nothing cached from the previous one.
   mockSession.reset();
+  mockExports.reset();
   clearSession();
   queryClient.clear();
 });
