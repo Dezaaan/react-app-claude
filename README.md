@@ -46,6 +46,7 @@ Copy `.env.example` to `.env.local` to change these:
 ## Running against the backend
 
 1. Start the backend (`nodejs-app-claude`) with `CLIENT_ORIGIN=http://localhost:5173`.
+   Its `npm run dev` also starts the worker that runs exports.
 2. If the backend isn't on port 3000, set `VITE_API_PROXY_TARGET` in
    `.env.local`.
 3. `npm run dev` and open **http://localhost:5173**. Use `localhost`, not
@@ -60,7 +61,7 @@ domain (see the backend README).
 The tests answer API requests with [MSW](https://mswjs.io) in Node
 (`src/mocks/handlers.ts`), so they need no backend. `scenarios` in the same
 file holds the other cases (logged out, expired token, offline, server
-error, forbidden, slow notes); a test turns one on with
+error, forbidden, slow notes, expired export); a test turns one on with
 `server.use(...scenarios["offline"])`.
 
 ## Project structure
@@ -113,6 +114,18 @@ Conventions:
     cache; `useSuspenseInfiniteQuery(notesQueries.infinite())` adds the
     next one when the list nears its end (one request at a time,
     duplicates skipped). Coming back keeps the pages already loaded.
+- Exports (Notes page, "Export notes"): the backend writes the file in the
+  background. The new export appears in the panel under the bell in the
+  header, which shows its progress; `noteExportsQueries.list` polls every 2
+  seconds while an export runs, also in a background tab. When it finishes,
+  a toast with Download appears (and a system notification if the tab is
+  hidden and the user allowed them), and the bell shows a badge until the
+  panel is opened. Download asks for a short-lived signed link and lets the
+  browser download the file itself. The mock backend's exports finish
+  two polls after they start (`src/mocks/exports.ts`).
+- Toasts: `useToast().show({ title, description, tone, action })`, from
+  `shared/components/Toast`. Errors are announced at once, the rest
+  politely.
 - Styles: SCSS modules per component. Colors, sizes, spacing and fonts come
   from the CSS variables in `src/app/styles/tokens.css` (with dark-mode
   values), never hardcoded. `base.css` styles plain elements, including
