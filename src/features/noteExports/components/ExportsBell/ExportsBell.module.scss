@@ -1,0 +1,116 @@
+.container {
+  position: relative;
+}
+
+.trigger {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+
+  color: var(--text-h);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.open {
+  background: var(--surface-active);
+}
+
+.badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+// While an export runs, the badge pulses gently.
+.busy {
+  animation: pulse 1.6s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 100;
+
+  width: min(360px, calc(100vw - 2 * var(--space-4)));
+
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.heading {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+
+  font-size: var(--font-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.list {
+  max-height: min(420px, 60vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.empty {
+  padding: var(--space-4);
+  font-size: var(--font-sm);
+}
+
+.hint {
+  padding: var(--space-2) var(--space-4);
+
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}

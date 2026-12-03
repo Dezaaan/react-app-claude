@@ -22,3 +22,10 @@
     padding: 0 var(--space-4);
   }
 }
+
+// The bell and the user menu, on the right.
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
