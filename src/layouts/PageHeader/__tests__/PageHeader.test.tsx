@@ -90,4 +90,19 @@ describe("PageHeader", () => {
     // The config's description still shows.
     expect(screen.getByText("Learn more about us.")).toBeInTheDocument();
   });
+
+  it("shows the page's actions beside the title", async () => {
+    renderAt("/about", [
+      {
+        ...aboutRoute,
+        page: page(() => (
+          <PageHeader actions={<button type="button">Export</button>} />
+        )),
+      },
+    ]);
+
+    expect(
+      await screen.findByRole("button", { name: "Export" }, LOAD_TIMEOUT),
+    ).toBeInTheDocument();
+  });
 });
