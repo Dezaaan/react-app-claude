@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useLoaderData } from "react-router-dom";
 
 import { PageHeader } from "@/layouts/PageHeader/PageHeader";
+import { ExportNotesButton } from "@/features/noteExports/components/ExportNotesButton/ExportNotesButton";
 import { notesQueries } from "@/features/notes/api/notesQueries";
 import { NotesTable } from "@/features/notes/components/NotesTable/NotesTable";
 import type { notesPageLoader } from "@/features/notes/loaders/notesPageLoader";
@@ -15,7 +16,7 @@ const NotesPage = () => {
 
   return (
     <div className={styles.container}>
-      <PageHeader />
+      <PageHeader actions={<ExportNotesButton />} />
 
       <NotesTable notes={notes} />
     </div>

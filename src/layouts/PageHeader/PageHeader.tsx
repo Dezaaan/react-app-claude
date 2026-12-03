@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { useRouteMeta } from "@/app/router/useRouteMeta";
 import type { Text } from "@/shared/content/types";
@@ -11,13 +11,19 @@ type PageHeaderProps = {
   title?: Text;
   /** Replaces the config description. */
   description?: Text;
+  /** Buttons for the whole page, shown beside the title, e.g. Export. */
+  actions?: ReactNode;
 };
 
 /**
  * The page's heading and the sentence under it, from the route config
  * (`meta.title`, `meta.description`). Also sets the browser tab title.
  */
-export const PageHeader = ({ title, description }: PageHeaderProps) => {
+export const PageHeader = ({
+  title,
+  description,
+  actions,
+}: PageHeaderProps) => {
   const meta = useRouteMeta();
   const heading = title ?? meta?.title;
   const text = description ?? meta?.description;
@@ -28,8 +34,11 @@ export const PageHeader = ({ title, description }: PageHeaderProps) => {
 
   return (
     <header className={styles.header}>
-      <h1>{heading}</h1>
-      {text && <p>{text}</p>}
+      <div className={styles.text}>
+        <h1>{heading}</h1>
+        {text && <p>{text}</p>}
+      </div>
+      {actions && <div className={styles.actions}>{actions}</div>}
     </header>
   );
 };
