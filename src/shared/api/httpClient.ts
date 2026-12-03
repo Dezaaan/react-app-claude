@@ -115,6 +115,14 @@ const buildUrl = (path: string, query?: RequestOptions["query"]) => {
 /** Absolute URL for an API path; also used by the mock handlers. */
 export const apiUrl = (path: string) => buildUrl(path).href;
 
+/**
+ * An absolute URL for a path the API returned, such as a download link
+ * ("/api/v1/export-files/..."). Resolved against the API's origin, which
+ * is the page's own unless VITE_API_URL points elsewhere.
+ */
+export const resolveApiUrl = (path: string) =>
+  new URL(path, new URL(API_BASE_URL, window.location.origin)).href;
+
 const isAbort = (error: unknown, signal?: AbortSignal) =>
   signal?.aborted ||
   (error instanceof DOMException && error.name === "AbortError");
